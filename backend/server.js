@@ -1,5 +1,7 @@
 const express = require("express");
 const dotenv = require("dotenv");
+const mongoose = require("mongoose");
+const student = require("./model/Student");
 
 const connectDB = require("./config/db");
 
@@ -10,21 +12,39 @@ const app = express();
 app.use(express.json());
 
 // Data will be reset after server restart
-let students = [
-  {
-    id: 1,
-    name: "Amit",
-    course: "Node.js",
-  },
-  {
-    id: 2,
-    name: "Riya",
-    course: "React.js",
-  },
-];
+// let students = [
+//   {
+//     id: 1,
+//     name: "Amit",
+//     course: "Node.js",
+//   },
+//   {
+//     id: 2,
+//     name: "Riya",
+//     course: "React.js",
+//   },
+// ];
 
 app.get("/", (req, res) => {
   res.send("Student Managment System - Backend_Project");
+});
+
+app.get("/test-db", async (req, res) => {
+  try {
+    const result = await mongoose.connection.db.collection("test").insertOne({
+      message: "My First MongoDB record",
+      createdAt: new Date(),
+    });
+
+    res.json({
+      message: "Dat a inserted successfully",
+      insertedId: result.insertedId,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
 });
 
 app.get("/api/students", (req, res) => {
@@ -52,27 +72,31 @@ app.get("/api/students/:id", (req, res) => {
   });
 });
 
-app.post("/api/students", (req, res) => {
-  const { name, course } = req.body;
+app.post("/api/students", async (req, res) => {
+  try {
+    const { name, email, mobile, course, fees, address } = req.body;
 
-  if (!name || !course) {
-    return res.status(400).json({
-      message: "Name and Course required",
+    const newStudent = new Student({
+      name,
+      email,
+      mobile,
+      course,
+      fees,
+      address,
+    });
+
+    const saveStudent = await newStudent.save();
+
+    res.status(201).json({
+      message: "Student added successfully",
+      data: savedStudent,
+    });
+  } catch (error) {
+    res.status(400).json({
+      message: "Student insertion failed",
+      error: error.message,
     });
   }
-
-  const newStudent = {
-    id: students.length > 0 ? Math.max(...students.map((s) => s.id)) + 1 : 1,
-    name: name,
-    course: course,
-  };
-
-  students.push(newStudent);
-
-  res.status(201).json({
-    message: "Student added successfully",
-    data: newStudent,
-  });
 });
 
 app.put("/api/students/:id", (req, res) => {
