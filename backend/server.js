@@ -1,4 +1,9 @@
 const express = require("express");
+const dotenv = require("dotenv");
+
+const connectDB = require("./config/db");
+
+dotenv.config();
 
 const app = express();
 
@@ -121,11 +126,14 @@ app.get("/about", (req, res) => {
   res.send("Welcome to Student Management System");
 });
 
+const startServer = async () => {
+  await connectDB();
 
+  const PORT = process.env.PORT || 5000;
 
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+};
 
-const PORT = 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+startServer();
