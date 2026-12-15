@@ -1,7 +1,7 @@
 const express = require("express");
 const dotenv = require("dotenv");
 const mongoose = require("mongoose");
-const student = require("./model/Student");
+const Student = require("./model/Student");
 
 const connectDB = require("./config/db");
 
@@ -47,29 +47,78 @@ app.get("/test-db", async (req, res) => {
   }
 });
 
-app.get("/api/students", (req, res) => {
-  res.status(200).json({
-    message: "Students fatched successfully",
-    data: students,
-  });
-});
+app.get("/api/students", async (req, res) => {
+  try {
+    const students = await Student.find();
 
-app.get("/api/students/:id", (req, res) => {
-  const id = Number(req.params.id);
-  console.log(id);
-
-  const student = students.find((s) => s.id === id);
-
-  if (!student) {
-    return res.status(404).json({
-      message: "Student Not Found",
+    res.status(200).json({
+      success: true,
+      total: students.length,
+      data: students,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
     });
   }
+});
 
-  res.status(200).json({
-    message: "Student fetched successfully",
-    data: student,
-  });
+// Always define this route before the /api/students/:id route. Otherwise, Express may try to match search as an ID.
+app.get("/api/students/search", async (req, res) => {
+  try {
+    const { course } = req.query;
+
+    if (!course) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a course query parameter",
+      });
+    }
+
+    const students = await Student.find({
+      course: { $regex: course.trim(), $options: "i" },
+    });
+
+    res.status(200).json({
+      success: true,
+      count: students.length,
+      data: students,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+});
+
+app.get("/api/students/:id", async (req, res) => {
+  try {
+    // Get student ID from URL
+    const id = req.params.id;
+
+    // Find student by MongoDB ID
+    const student = await Student.findById(id);
+
+    // Check student exists or not
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message: "Student not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: student,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid Student ID",
+    });
+  }
 });
 
 app.post("/api/students", async (req, res) => {
@@ -85,7 +134,7 @@ app.post("/api/students", async (req, res) => {
       address,
     });
 
-    const saveStudent = await newStudent.save();
+    const savedStudent = await newStudent.save();
 
     res.status(201).json({
       message: "Student added successfully",
@@ -99,51 +148,59 @@ app.post("/api/students", async (req, res) => {
   }
 });
 
-app.put("/api/students/:id", (req, res) => {
-  const id = Number(req.params.id);
+app.put("/api/students/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
 
-  const student = students.find((s) => s.id === id);
+    const updatedStudent = await Student.findByIdAndUpdate(id, req.body, {
+      new: true,
+      runValidators: true,
+    });
 
-  if (!student) {
-    return res.status(404).json({
-      message: "Student Not Found",
+    if (!updatedStudent) {
+      return res.status(404).json({
+        success: false,
+        message: "Student not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Student updated successfully",
+      data: updatedStudent,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error.message,
     });
   }
-
-  const { name, course } = req.body;
-
-  if (!name || !course) {
-    return res.status(400).json({
-      message: "Name and course are required",
-    });
-  }
-
-  student.name = name;
-  student.course = course;
-
-  res.status(200).json({
-    message: "Student updated successfully",
-    data: student,
-  });
 });
 
-app.delete("/api/students/:id", (req, res) => {
-  const id = Number(req.params.id);
+app.delete("/api/students/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
 
-  const studentIndex = students.findIndex((s) => s.id === id);
+    const deletedStudent = await Student.findByIdAndDelete(id);
 
-  if (studentIndex === -1) {
-    return res.status(404).json({
-      message: "Student Not Found",
+    if (!deletedStudent) {
+      return res.status(404).json({
+        success: false,
+        message: "Student Not Found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Student deleted successfully",
+      data: deletedStudent,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: "Invalid Student ID",
     });
   }
-
-  const deletedStudent = students.splice(studentIndex, 1);
-
-  res.status(200).json({
-    message: "Student deleted successfully",
-    data: deletedStudent[0],
-  });
 });
 
 app.get("/about", (req, res) => {
