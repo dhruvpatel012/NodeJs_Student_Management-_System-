@@ -51,7 +51,7 @@ app.post("/api/students", (req, res) => {
   const { name, course } = req.body;
 
   if (!name || !course) {
-    return res.status(404).json({
+    return res.status(400).json({
       message: "Name and Course required",
     });
   }
@@ -120,6 +120,8 @@ app.delete("/api/students/:id", (req, res) => {
 app.get("/about", (req, res) => {
   res.send("Welcome to Student Management System");
 });
+
+
 
 
 const PORT = 5000;
